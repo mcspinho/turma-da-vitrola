@@ -228,11 +228,6 @@
         .era{gap:14px}
         .era .num{font-size:2.05rem;min-width:82px;padding-right:12px}
       }
-      @media (prefers-reduced-motion:reduce){
-        .eras-track{transition:none}
-        .eras-btn,.eras-dot{transition:none}
-      }
-
       /* grade */
       .grade{background:linear-gradient(180deg,var(--teal-900),var(--teal-950));border-block:2px solid rgba(242,183,5,.3)}
       .schedule{display:grid;gap:12px;max-width:820px;margin:0 auto}
@@ -1282,10 +1277,16 @@
     <script>
       (function () {
         // Carrossel das décadas (seção Sobre): um quadro só, uma era por
-        // vez. Passa sozinho a cada 4,5s, pausa com o mouse por cima, com
-        // o foco dentro ou durante o toque/arrastar, e responde a deslize
-        // (swipe), às setinhas e aos pontinhos. Os slides são só
-        // informação — nenhum link dentro deles.
+        // vez. Gira SOZINHO e sem parar: começa ao carregar a página e
+        // avança uma era a cada 4s, emendando da última pra primeira.
+        // Não pausa com o mouse por cima, nem com foco dentro, nem pela
+        // configuração de movimento reduzido do aparelho — o dono do
+        // site quer o carrossel sempre girando. Pausa SÓ enquanto a
+        // pessoa está ativamente arrastando (pointer pressionado) ou
+        // enquanto a aba/janela está oculta; soltou ou voltou pra aba,
+        // retoma na hora. Setinhas e pontinhos mostram a era escolhida
+        // e reiniciam a contagem dos 4s a partir dela — nunca desligam
+        // a rotação. Os slides são só informação — nenhum link dentro.
         var root = document.getElementById("eras");
         if (!root) return;
         var viewport = root.querySelector(".eras-viewport");
@@ -1297,7 +1298,7 @@
         var total = slides.length;
         var index = 0;
         var timer = null;
-        var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var dragging = false;
 
         function go(i) {
           index = ((i % total) + total) % total;
@@ -1310,8 +1311,8 @@
           }
         }
         function start() {
-          if (reduceMotion || timer || document.hidden) return;
-          timer = window.setInterval(function () { go(index + 1); }, 4500);
+          if (timer || dragging || document.hidden) return;
+          timer = window.setInterval(function () { go(index + 1); }, 4000);
         }
         function stop() {
           if (timer) { window.clearInterval(timer); timer = null; }
@@ -1324,19 +1325,17 @@
           dot.addEventListener("click", function () { go(i); restart(); });
         });
 
-        root.addEventListener("mouseenter", stop);
-        root.addEventListener("mouseleave", start);
-        root.addEventListener("focusin", stop);
-        root.addEventListener("focusout", start);
         document.addEventListener("visibilitychange", function () {
           if (document.hidden) stop(); else start();
         });
 
         // Deslize/arrastar: acompanha o dedo ou o mouse e, ao soltar,
         // avança, volta ou fica na era atual conforme a distância.
+        // A rotação pausa só enquanto o pointer está pressionado.
         var dragX = null;
         viewport.addEventListener("pointerdown", function (e) {
           dragX = e.clientX;
+          dragging = true;
           stop();
           try { viewport.setPointerCapture(e.pointerId); } catch (err) {}
         });
@@ -1350,6 +1349,7 @@
           if (dragX === null) return;
           var dx = e.clientX - dragX;
           dragX = null;
+          dragging = false;
           track.style.transition = "";
           if (dx <= -45) go(index + 1);
           else if (dx >= 45) go(index - 1);
